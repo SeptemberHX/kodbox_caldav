@@ -3,6 +3,7 @@
 import requests
 import logging
 from datetime import datetime, timezone, timedelta
+from dateutil.relativedelta import relativedelta
 from typing import List, Optional, Dict, Any
 from icalendar import Calendar, Event
 import uuid
@@ -15,11 +16,12 @@ from domain import Project, Task, ProjectRepository, CalendarRepository
 class KodBoxRepository(ProjectRepository):
     """KodBox API implementation of ProjectRepository."""
     
-    def __init__(self, base_url: str, access_token: str = "", username: str = "", password: str = ""):
+    def __init__(self, base_url: str, access_token: str = "", username: str = "", password: str = "", filter_config=None):
         self.base_url = base_url.rstrip('/')
         self.access_token = access_token
         self.username = username
         self.password = password
+        self.filter_config = filter_config  # FilterConfig instance
         self.session = requests.Session()
         self.logger = logging.getLogger(__name__)
         
@@ -46,6 +48,82 @@ class KodBoxRepository(ProjectRepository):
                 raise
         else:
             raise ValueError("Username and password are required for authentication")
+    
+    def _should_include_task(self, task_data: Dict[str, Any]) -> bool:
+        """Determine if task should be included based on filter configuration."""
+        if not self.filter_config:
+            return True  # No filtering if config not provided
+            
+        try:
+            # Get current time in UTC (same timezone as KodBox timestamps)
+            now = datetime.now(timezone.utc)
+            
+            # Calculate time range bounds
+            past_bound = now - relativedelta(months=self.filter_config.past_months)
+            future_bound = now + relativedelta(months=self.filter_config.future_months)
+            
+            # Check if task is completed and too old
+            meta_info = task_data.get('metaInfo', {}) or {}
+            if meta_info.get('taskCheck') == '1':  # Task is completed
+                # Check taskFinishTime
+                finish_time_str = meta_info.get('taskFinishTime')
+                if finish_time_str:
+                    try:
+                        finish_time = datetime.fromtimestamp(int(finish_time_str), tz=timezone.utc)
+                        completed_age_bound = now - relativedelta(months=self.filter_config.completed_task_age_months)
+                        if finish_time < completed_age_bound:
+                            self.logger.debug(f"Filtering out completed task {task_data.get('taskID')} finished at {finish_time}")
+                            return False
+                    except (ValueError, TypeError) as e:
+                        self.logger.debug(f"Invalid taskFinishTime for task {task_data.get('taskID')}: {e}")
+            
+            # Check time range for tasks with time information
+            task_times = []
+            
+            # Check timeFrom and timeTo
+            if meta_info.get('timeFrom'):
+                try:
+                    task_times.append(datetime.fromtimestamp(int(meta_info['timeFrom']), tz=timezone.utc))
+                except (ValueError, TypeError):
+                    pass
+                    
+            if meta_info.get('timeTo'):
+                try:
+                    task_times.append(datetime.fromtimestamp(int(meta_info['timeTo']), tz=timezone.utc))
+                except (ValueError, TypeError):
+                    pass
+            
+            # If no task times, check create/modify time
+            if not task_times:
+                if task_data.get('createTime'):
+                    try:
+                        task_times.append(datetime.fromtimestamp(int(task_data['createTime']), tz=timezone.utc))
+                    except (ValueError, TypeError):
+                        pass
+                        
+                if task_data.get('modifyTime'):
+                    try:
+                        task_times.append(datetime.fromtimestamp(int(task_data['modifyTime']), tz=timezone.utc))
+                    except (ValueError, TypeError):
+                        pass
+            
+            # If we have task times, check if any falls within the range
+            if task_times:
+                for task_time in task_times:
+                    if past_bound <= task_time <= future_bound:
+                        return True
+                
+                # If no time falls within range, exclude the task
+                self.logger.debug(f"Filtering out task {task_data.get('taskID')} outside time range")
+                return False
+            
+            # If no time information at all, include the task
+            return True
+            
+        except Exception as e:
+            self.logger.warning(f"Error in task filtering for task {task_data.get('taskID')}: {e}")
+            return True  # Include on error to be safe
+    
     
     def _login_and_get_token(self):
         """Login with username/password to get access token and CSRF token."""
@@ -129,6 +207,10 @@ class KodBoxRepository(ProjectRepository):
             for task_id, task_data in tasks_data.items():
                 project_id = task_data.get('projectID')
                 if not project_id:
+                    continue
+                
+                # Apply filtering logic
+                if not self._should_include_task(task_data):
                     continue
                     
                 # 如果项目不存在（可能数据不一致），创建临时项目

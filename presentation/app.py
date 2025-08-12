@@ -76,7 +76,8 @@ def create_app(config: Config) -> Flask:
         base_url=config.kodbox.base_url,
         access_token=config.kodbox.access_token,
         username=config.kodbox.username,
-        password=config.kodbox.password
+        password=config.kodbox.password,
+        filter_config=config.filter
     )
     calendar_repo = CalendarRepository()
     
