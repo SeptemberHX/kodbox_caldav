@@ -310,21 +310,6 @@ class CalendarRepository(CalendarRepository):
                         # Normal/low priority: use DISPLAY alarm (notification only)
                         alarm.add('action', 'DISPLAY')
                     
-                    # Set alarm description
-                    alarm_description = f"提醒: {task.name}"
-                    if minutes == 0:
-                        alarm_description += " (现在开始)"
-                    elif minutes < 60:
-                        alarm_description += f" ({minutes}分钟后开始)"
-                    elif minutes < 1440:
-                        hours = minutes // 60
-                        alarm_description += f" ({hours}小时后开始)"
-                    else:
-                        days = minutes // 1440
-                        alarm_description += f" ({days}天后开始)"
-                    
-                    alarm.add('description', alarm_description)
-                    
                     # For timed events, use relative trigger (timedelta)
                     if minutes == 0:
                         # At event start time
@@ -356,21 +341,6 @@ class CalendarRepository(CalendarRepository):
                     else:
                         # Normal/low priority: use DISPLAY alarm (notification only)
                         alarm.add('action', 'DISPLAY')
-                    
-                    # Set alarm description
-                    alarm_description = f"提醒: {task.name}"
-                    if minutes == 0:
-                        alarm_description += " (现在开始)"
-                    elif minutes < 60:
-                        alarm_description += f" ({minutes}分钟后开始)"
-                    elif minutes < 1440:
-                        hours = minutes // 60
-                        alarm_description += f" ({hours}小时后开始)"
-                    else:
-                        days = minutes // 1440
-                        alarm_description += f" ({days}天后开始)"
-                    
-                    alarm.add('description', alarm_description)
                     
                     # For all-day events, set reminder at 9:00 AM on the event day (or days before)
                     event_datetime = task.start_time or task.end_time
