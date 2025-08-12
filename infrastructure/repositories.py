@@ -292,11 +292,9 @@ class CalendarRepository(CalendarRepository):
             
             self.logger.debug(f"Task {task.id} reminder_minutes: {reminder_minutes}")
             
-            # Add reminders only if the task has a start time
-            if task.start_time:
-                # Check if this is an all-day event (only start_time OR only end_time, not both)
-                is_all_day_event = (task.start_time and not task.end_time) or (task.end_time and not task.start_time)
-                
+            # Add reminders based on available time information
+            if task.start_time and task.end_time:
+                # Case 1: Both start and end times - timed event
                 china_tz = timezone(timedelta(hours=8))
                 
                 for minutes in reminder_minutes:
@@ -327,48 +325,84 @@ class CalendarRepository(CalendarRepository):
                     
                     alarm.add('description', alarm_description)
                     
-                    # Set trigger time
-                    if is_all_day_event:
-                        # For all-day events, set reminder at 9:00 AM on the event day (or days before)
-                        event_datetime = task.start_time or task.end_time
-                        event_date = event_datetime.astimezone(china_tz).date()
-                        
-                        if minutes == 0:
-                            # At 9:00 AM on event day
-                            trigger_time = datetime.combine(event_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
-                        else:
-                            # Calculate days before and set at 9:00 AM
-                            days_before = minutes // 1440
-                            remaining_minutes = minutes % 1440
-                            
-                            if days_before > 0:
-                                # X days before at 9:00 AM
-                                target_date = event_date - timedelta(days=days_before)
-                                trigger_time = datetime.combine(target_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
-                            else:
-                                # Same day, X minutes before 9:00 AM
-                                base_time = datetime.combine(event_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
-                                trigger_time = base_time - timedelta(minutes=remaining_minutes)
-                        
-                        # Use absolute trigger time for all-day events
-                        alarm.add('trigger', trigger_time)
+                    # For timed events, use relative trigger (timedelta)
+                    if minutes == 0:
+                        # At event start time
+                        trigger_delta = timedelta(minutes=0)
                     else:
-                        # For timed events, use relative trigger (timedelta)
-                        if minutes == 0:
-                            # At event start time
-                            trigger_delta = timedelta(minutes=0)
-                        else:
-                            # Before event start time
-                            trigger_delta = timedelta(minutes=-minutes)
-                        
-                        alarm.add('trigger', trigger_delta)
+                        # Before event start time
+                        trigger_delta = timedelta(minutes=-minutes)
+                    
+                    alarm.add('trigger', trigger_delta)
                     
                     # Add alarm to event
                     event.add_component(alarm)
                     
-                    self.logger.debug(f"Added {minutes}-minute reminder for task {task.id} (all-day: {is_all_day_event})")
+                    self.logger.debug(f"Added {minutes}-minute reminder for timed event task {task.id}")
+                    
+            elif task.start_time or task.end_time:
+                # Case 2: Only one time (start OR end) - all-day event
+                china_tz = timezone(timedelta(hours=8))
+                
+                for minutes in reminder_minutes:
+                    alarm = Alarm()
+                    
+                    # Set alarm action based on priority - high priority gets AUDIO alarms
+                    if task.priority and task.priority.value in ['very-hight', 'hight']:
+                        # High priority: use AUDIO alarm for important reminder (like alarm clock)
+                        alarm.add('action', 'AUDIO')
+                        # For AUDIO alarms, we can add a sound file (optional)
+                        # alarm.add('attach', 'Basso')  # macOS sound name
+                    else:
+                        # Normal/low priority: use DISPLAY alarm (notification only)
+                        alarm.add('action', 'DISPLAY')
+                    
+                    # Set alarm description
+                    alarm_description = f"提醒: {task.name}"
+                    if minutes == 0:
+                        alarm_description += " (现在开始)"
+                    elif minutes < 60:
+                        alarm_description += f" ({minutes}分钟后开始)"
+                    elif minutes < 1440:
+                        hours = minutes // 60
+                        alarm_description += f" ({hours}小时后开始)"
+                    else:
+                        days = minutes // 1440
+                        alarm_description += f" ({days}天后开始)"
+                    
+                    alarm.add('description', alarm_description)
+                    
+                    # For all-day events, set reminder at 9:00 AM on the event day (or days before)
+                    event_datetime = task.start_time or task.end_time
+                    event_date = event_datetime.astimezone(china_tz).date()
+                    
+                    if minutes == 0:
+                        # At 9:00 AM on event day
+                        trigger_time = datetime.combine(event_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
+                    else:
+                        # Calculate days before and set at 9:00 AM
+                        days_before = minutes // 1440
+                        remaining_minutes = minutes % 1440
+                        
+                        if days_before > 0:
+                            # X days before at 9:00 AM
+                            target_date = event_date - timedelta(days=days_before)
+                            trigger_time = datetime.combine(target_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
+                        else:
+                            # Same day, X minutes before 9:00 AM
+                            base_time = datetime.combine(event_date, datetime.min.time().replace(hour=9)).replace(tzinfo=china_tz)
+                            trigger_time = base_time - timedelta(minutes=remaining_minutes)
+                    
+                    # Use absolute trigger time for all-day events
+                    alarm.add('trigger', trigger_time)
+                    
+                    # Add alarm to event
+                    event.add_component(alarm)
+                    
+                    self.logger.debug(f"Added {minutes}-minute reminder for all-day event task {task.id}")
             else:
-                self.logger.debug(f"Task {task.id} has no start_time, skipping alarms")
+                # Case 3: No time information - skip alarms
+                self.logger.debug(f"Task {task.id} has no time information, skipping alarms")
             
         except Exception as e:
             self.logger.warning(f"Failed to add alarms for task {task.id}: {e}")
