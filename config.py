@@ -5,7 +5,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from urllib.parse import urlparse
 
 
@@ -47,6 +47,20 @@ class CalDAVConfig:
     realm: str = "KodBox CalDAV Server"
     # Public subscription tokens for Outlook/webcal support
     public_tokens: str = ""  # Comma-separated list of tokens
+    # Calendar colors configuration
+    calendar_colors: Dict[str, str] = field(default_factory=dict)
+    default_colors: list = field(default_factory=lambda: [
+        "#FF6B6B",  # Red
+        "#4ECDC4",  # Teal  
+        "#45B7D1",  # Blue
+        "#96CEB4",  # Green
+        "#FFEAA7",  # Yellow
+        "#DDA0DD",  # Plum
+        "#98D8C8",  # Mint
+        "#F7DC6F",  # Light Yellow
+        "#BB8FCE",  # Light Purple
+        "#85C1E9"   # Light Blue
+    ])
 
 
 @dataclass 
@@ -166,7 +180,12 @@ class Config:
                 username=caldav_data.get('username', 'kodbox'),
                 password=caldav_data.get('password', 'calendar123'),
                 realm=caldav_data.get('realm', 'KodBox CalDAV Server'),
-                public_tokens=caldav_data.get('public_tokens', '')
+                public_tokens=caldav_data.get('public_tokens', ''),
+                calendar_colors=caldav_data.get('calendar_colors', {}),
+                default_colors=caldav_data.get('default_colors', [
+                    "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7",
+                    "#DDA0DD", "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E9"
+                ])
             )
             
             # Server configuration
@@ -222,7 +241,9 @@ class Config:
                 'username': self.caldav.username,
                 'password': self.caldav.password,
                 'realm': self.caldav.realm,
-                'public_tokens': self.caldav.public_tokens
+                'public_tokens': self.caldav.public_tokens,
+                'calendar_colors': self.caldav.calendar_colors,
+                'default_colors': self.caldav.default_colors
             },
             'server': {
                 'host': self.server.host,

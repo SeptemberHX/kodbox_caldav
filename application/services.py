@@ -124,10 +124,12 @@ class CalDAVService:
     def __init__(
         self,
         data_sync_service: DataSyncService,
-        calendar_repository: CalendarRepository
+        calendar_repository: CalendarRepository,
+        config
     ):
         self.data_sync = data_sync_service
         self.calendar_repository = calendar_repository
+        self.config = config
         self.logger = logging.getLogger(__name__)
     
     async def get_calendars(self) -> List[Calendar]:
@@ -140,6 +142,7 @@ class CalDAVService:
                 id=project.id,
                 name=project.name,
                 description=project.description,
+                color=self.get_calendar_color(project.id),
                 project=project
             )
             calendars.append(calendar)
@@ -156,6 +159,7 @@ class CalDAVService:
             id=project.id,
             name=project.name,
             description=project.description,
+            color=self.get_calendar_color(project.id),
             project=project
         )
     
@@ -180,6 +184,16 @@ class CalDAVService:
             return None
             
         return await self.calendar_repository.get_task_calendar_data(task, project)
+    
+    def get_calendar_color(self, calendar_id: str) -> str:
+        """Get color for specific calendar."""
+        # Check if color is configured for this specific calendar
+        if calendar_id in self.config.caldav.calendar_colors:
+            return self.config.caldav.calendar_colors[calendar_id]
+        
+        # Use default color rotation based on calendar ID
+        calendar_index = hash(calendar_id) % len(self.config.caldav.default_colors)
+        return self.config.caldav.default_colors[calendar_index]
     
     def get_etag(self, calendar_id: str, event_id: Optional[str] = None) -> str:
         """Generate ETag for calendar or event."""

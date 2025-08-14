@@ -1,0 +1,50 @@
+{
+  "kodbox": {
+    "base_url": "https://your-kodbox.example.com",
+    "username": "your_username",
+    "password": "your_password",
+    "timeout": 30
+  },
+  "caldav": {
+    "username": "kodbox",
+    "password": "calendar123",
+    "realm": "KodBox CalDAV Server",
+    "public_tokens": "token1,token2,token3",
+    "calendar_colors": {
+      "project_123": "#FF6B6B",
+      "project_456": "#4ECDC4",
+      "project_789": "#45B7D1"
+    },
+    "default_colors": [
+      "#FF6B6B",
+      "#4ECDC4", 
+      "#45B7D1",
+      "#96CEB4",
+      "#FFEAA7",
+      "#DDA0DD",
+      "#98D8C8",
+      "#F7DC6F",
+      "#BB8FCE",
+      "#85C1E9"
+    ]
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 5082,
+    "debug": false,
+    "workers": 1
+  },
+  "sync": {
+    "interval_seconds": 300,
+    "max_retries": 3,
+    "retry_delay_seconds": 60,
+    "cache_max_age_minutes": 10
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    "file_path": null,
+    "max_bytes": 10485760,
+    "backup_count": 5
+  }
+}

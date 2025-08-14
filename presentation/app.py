@@ -88,7 +88,8 @@ def create_app(config: Config) -> Flask:
     
     caldav_service = CalDAVService(
         data_sync_service=data_sync_service,
-        calendar_repository=calendar_repo
+        calendar_repository=calendar_repo,
+        config=config
     )
     
     # Start background synchronization
