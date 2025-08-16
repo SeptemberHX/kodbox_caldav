@@ -40,6 +40,7 @@ class Task:
     owner_id: Optional[str] = None
     tags: List[str] = None
     is_list: bool = False  # True for kanban board groups
+    has_specific_time: bool = False  # True if task has specific time (not just date)
     
     def __post_init__(self):
         """Initialize default values."""
@@ -127,6 +128,9 @@ class Task:
             if tag_id:
                 tags = [f"tag-{tag_id}"]  # 临时使用ID，稍后可以通过项目数据映射到实际名称
         
+        # Check if task has specific time (not just date)
+        has_specific_time = meta_info.get('timeMinute') == 'show'
+        
         return cls(
             id=task_id,
             name=data.get('name', 'Untitled Task'),
@@ -140,7 +144,8 @@ class Task:
             modified_at=modified_at,
             owner_id=data.get('ownerUser'),
             tags=tags,
-            is_list=data.get('isList') == '1'
+            is_list=data.get('isList') == '1',
+            has_specific_time=has_specific_time
         )
 
 

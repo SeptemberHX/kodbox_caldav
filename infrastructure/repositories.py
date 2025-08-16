@@ -408,7 +408,7 @@ class CalendarRepository(CalendarRepository):
                     self.logger.debug(f"Added {minutes}-minute reminder for timed event task {task.id}")
                     
             elif task.start_time or task.end_time:
-                # Case 2: Only one time (start OR end) - all-day event
+                # Case 2: All-day event (single day, multi-day, or date-only task)
                 china_tz = timezone(timedelta(hours=8))
                 
                 for minutes in reminder_minutes:
@@ -537,23 +537,45 @@ class CalendarRepository(CalendarRepository):
             china_tz = timezone(timedelta(hours=8))
             
             # Check if this should be an all-day event
-            if (task.start_time and not task.end_time) or (task.end_time and not task.start_time):
-                # All-day event: only one of start_time or end_time is set
-                task_datetime = task.start_time or task.end_time
-                
-                # Convert to China timezone before extracting date to avoid date shift issues
-                china_datetime = task_datetime.astimezone(china_tz)
-                event_date = china_datetime.date()
-                
-                # For all-day events, use VALUE=DATE and end date should be next day
+            # An event is all-day if:
+            # 1. Only one of start_time or end_time is set, OR
+            # 2. Task has time range but timeMinute is not "show" (only date, no specific time)
+            is_all_day = ((task.start_time and not task.end_time) or 
+                         (task.end_time and not task.start_time) or
+                         (task.start_time and task.end_time and not task.has_specific_time))
+            
+            if is_all_day:
+                # All-day event
                 from icalendar import vDatetime, vDate
-                event.add('dtstart', vDate(event_date))
-                event['dtstart'].params['VALUE'] = 'DATE'  # Explicitly mark as date-only
                 
-                # End date should be the day after for all-day events per RFC5545
-                next_day = event_date + timedelta(days=1)
-                event.add('dtend', vDate(next_day))
-                event['dtend'].params['VALUE'] = 'DATE'  # Explicitly mark as date-only
+                if task.start_time and task.end_time and not task.has_specific_time:
+                    # Multi-day all-day event: has both start and end dates but no specific time
+                    start_china = task.start_time.astimezone(china_tz)
+                    end_china = task.end_time.astimezone(china_tz)
+                    
+                    start_date = start_china.date()
+                    end_date = end_china.date()
+                    
+                    event.add('dtstart', vDate(start_date))
+                    event['dtstart'].params['VALUE'] = 'DATE'
+                    
+                    # For multi-day all-day events, end date should be the day after the actual end date per RFC5545
+                    next_day = end_date + timedelta(days=1)
+                    event.add('dtend', vDate(next_day))
+                    event['dtend'].params['VALUE'] = 'DATE'
+                else:
+                    # Single-day all-day event: only one of start_time or end_time is set
+                    task_datetime = task.start_time or task.end_time
+                    china_datetime = task_datetime.astimezone(china_tz)
+                    event_date = china_datetime.date()
+                    
+                    event.add('dtstart', vDate(event_date))
+                    event['dtstart'].params['VALUE'] = 'DATE'
+                    
+                    # End date should be the day after for single-day all-day events per RFC5545
+                    next_day = event_date + timedelta(days=1)
+                    event.add('dtend', vDate(next_day))
+                    event['dtend'].params['VALUE'] = 'DATE'
                 
                 # Add additional properties that some clients require for all-day events
                 event.add('transp', 'TRANSPARENT')  # Mark as free time (not busy)
