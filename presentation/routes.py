@@ -246,7 +246,15 @@ def register_caldav_routes(app, caldav_service, async_executor, create_xml_respo
         event_data = async_executor.run_async(caldav_service.get_event_data(project_id, task_id))
         
         if not event_data:
-            return Response(status=404)
+            # Return 410 Gone for deleted tasks instead of 404 Not Found
+            # This tells CalDAV clients that the resource existed but has been deleted
+            return Response(
+                'Calendar event has been deleted',
+                status=410,  # Gone
+                headers={
+                    'Content-Type': 'text/plain'
+                }
+            )
         
         return Response(
             event_data,

@@ -29,6 +29,9 @@ class DataSyncService:
         self._calendars_cache: Dict[str, str] = {}
         self._last_sync: Optional[datetime] = None
         
+        # Track task IDs to detect deletions
+        self._previous_task_ids: Dict[str, set] = {}  # project_id -> set of task_ids
+        
     async def sync_all_data(self) -> None:
         """Synchronize all project and task data."""
         try:
@@ -63,10 +66,25 @@ class DataSyncService:
                     except Exception as cal_e:
                         self.logger.warning(f"Failed to generate calendar for project {project.id}: {cal_e}")
             
+            # Track task deletions
+            new_task_ids = {}
+            for project in new_projects.values():
+                new_task_ids[project.id] = {task.id for task in project.tasks}
+            
+            # Detect deleted tasks
+            deleted_tasks = {}
+            for project_id in self._previous_task_ids:
+                if project_id in new_task_ids:
+                    deleted = self._previous_task_ids[project_id] - new_task_ids[project_id]
+                    if deleted:
+                        deleted_tasks[project_id] = deleted
+                        self.logger.info(f"Detected {len(deleted)} deleted tasks in project {project_id}: {deleted}")
+            
             # Update cache atomically
             with self._cache_lock:
                 self._projects_cache = new_projects
                 self._calendars_cache = new_calendars
+                self._previous_task_ids = new_task_ids
                 self._last_sync = datetime.now(timezone.utc)
                 
             self.logger.info(f"Data sync completed. {len(new_projects)} projects cached.")
@@ -201,11 +219,15 @@ class CalDAVService:
             task = self.data_sync.get_task(calendar_id, event_id)
             if task and task.modified_at:
                 return f'"{int(task.modified_at.timestamp())}"'
-            return '"0"'
+            # Task not found - might be deleted, return a special ETag to force refresh
+            return f'"deleted-{int(datetime.now(timezone.utc).timestamp())}"'
         else:
             project = self.data_sync.get_project(calendar_id)
             if project:
-                # Calculate CTag based on the most recent task modification time
+                # Calculate CTag based on:
+                # 1. Most recent task modification time
+                # 2. Last sync time (to detect deletions)
+                # 3. Number of tasks (change in count affects CTag)
                 latest_timestamp = 0
                 
                 # Check project modification time
@@ -217,10 +239,18 @@ class CalDAVService:
                     if task.modified_at:
                         latest_timestamp = max(latest_timestamp, int(task.modified_at.timestamp()))
                 
-                if latest_timestamp > 0:
-                    return f'"{latest_timestamp}"'
+                # Include last sync time to detect deletions
+                last_sync = self.data_sync.get_last_sync_time()
+                if last_sync:
+                    latest_timestamp = max(latest_timestamp, int(last_sync.timestamp()))
                 
-                # Fallback: use current time if no timestamps available
+                # Include task count in hash to detect additions/deletions
+                task_count_hash = hash(len(project.tasks)) % 1000
+                
+                if latest_timestamp > 0:
+                    return f'"{latest_timestamp}-{task_count_hash}"'
+                
+                # Fallback: use current time with task count
                 from datetime import datetime, timezone
-                return f'"{int(datetime.now(timezone.utc).timestamp())}"'
+                return f'"{int(datetime.now(timezone.utc).timestamp())}-{task_count_hash}"'
             return '"0"'
