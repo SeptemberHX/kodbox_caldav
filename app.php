@@ -131,7 +131,7 @@ class calDavPlugin extends PluginBase {
 			. "</div>";
 	}
 
-	/** 注入式样式: 浅色默认 + body.dark-mode 暗色覆盖(经 form-html 注入, <style> 随 DOM 生效) */
+	/** 注入式样式: 浅色默认 + .dark-mode 暗色覆盖(kodbox 暗色类在 <html> 上; 经 form-html 注入) */
 	private function panelStyle() {
 		return "<style>"
 			. ".cd-pane{color:#333;font-size:13px;line-height:1.5}"
@@ -147,14 +147,14 @@ class calDavPlugin extends PluginBase {
 			. ".cd-pane .cd-btn{display:inline-block;cursor:pointer;padding:6px 14px;margin-right:8px;border:1px solid #dcdfe6;border-radius:5px;background:#fff;color:#2b6cb0;font-size:13px;vertical-align:middle}"
 			. ".cd-pane .cd-btn.cd-primary{background:#2b6cb0;color:#fff;border-color:#2b6cb0}"
 			. ".cd-pane .cd-btn.cd-green{background:#2f9e44;color:#fff;border-color:#2f9e44}"
-			. "body.dark-mode .cd-pane{color:#ddd}"
-			. "body.dark-mode .cd-pane .cd-box{background:#2b2b2b;border-color:#3a3a3a}"
-			. "body.dark-mode .cd-pane .cd-lab,body.dark-mode .cd-pane .cd-hint{color:#9aa0a6}"
-			. "body.dark-mode .cd-pane .cd-in,body.dark-mode .cd-pane .cd-url{background:#1f1f1f;color:#ddd;border-color:#444}"
-			. "body.dark-mode .cd-pane .cd-code{background:#1f1f1f;color:#ddd}"
-			. "body.dark-mode .cd-pane .cd-btn{background:#333;color:#7db1e8;border-color:#444}"
-			. "body.dark-mode .cd-pane .cd-btn.cd-primary{background:#2b6cb0;color:#fff;border-color:#2b6cb0}"
-			. "body.dark-mode .cd-pane .cd-btn.cd-green{background:#2f9e44;color:#fff;border-color:#2f9e44}"
+			. ".dark-mode .cd-pane{color:#ddd}"
+			. ".dark-mode .cd-pane .cd-box{background:#2b2b2b;border-color:#3a3a3a}"
+			. ".dark-mode .cd-pane .cd-lab,.dark-mode .cd-pane .cd-hint{color:#9aa0a6}"
+			. ".dark-mode .cd-pane .cd-in,.dark-mode .cd-pane .cd-url{background:#1f1f1f;color:#ddd;border-color:#444}"
+			. ".dark-mode .cd-pane .cd-code{background:#1f1f1f;color:#ddd}"
+			. ".dark-mode .cd-pane .cd-btn{background:#333;color:#7db1e8;border-color:#444}"
+			. ".dark-mode .cd-pane .cd-btn.cd-primary{background:#2b6cb0;color:#fff;border-color:#2b6cb0}"
+			. ".dark-mode .cd-pane .cd-btn.cd-green{background:#2f9e44;color:#fff;border-color:#2f9e44}"
 			. "</style>";
 	}
 
