@@ -6,15 +6,36 @@
 插件运行在 KodBox 进程内，以**登录用户身份**直接取数，**不再需要在外部保存 KodBox 用户名 / 密码**
 （这是相对 `legacy-python/` 独立服务器实现的最大改进）。
 
+> **前置依赖**：需先在 KodBox 安装并启用官方 **「项目 / 任务（project）」** 插件——它是本插件的
+> 任务数据来源（通过 `plugin/project/taskListSelf` 取数）。没有它日历会是空的。
+
 ## 安装
 
-1. 把本目录放到 KodBox 的 `plugins/` 下并命名为 `calDav`（或软链）：
-   ```bash
-   ln -s /path/to/KodBox_CalDAV /path/to/kodbox/plugins/calDav
-   ```
-2. 后台「应用中心 / 插件」启用 **CalDAV 日历**，按需在配置里调整过滤范围、时区、颜色等。
-3. 需要已安装并启用 KodBox 的 **「项目 / 任务（project）」** 插件（本插件通过其
-   `plugin/project/taskListSelf` 接口取数）。
+**方式一：下载发布包（推荐）**
+
+1. 从 [Releases](https://git.hxgpark.com/SeptemberHX/KodBox_CalDAV/releases) 下载 `calDav.zip`。
+2. 解压到 KodBox 的 `plugins/` 目录下（解压后应得到 `plugins/calDav/`）。
+3. 进入「应用中心 / 插件」启用 **CalDAV 日历**，刷新页面即可。
+
+> 文件夹名必须是 `calDav`（与插件 id 一致），不要改名。
+
+**方式二：从源码安装**
+
+把仓库内的插件文件软链或复制为 `plugins/calDav`（注意目录名必须是 `calDav`）：
+
+```bash
+ln -s /path/to/KodBox_CalDAV /path/to/kodbox/plugins/calDav
+```
+
+> 直接 `git clone` 会得到 `KodBox_CalDAV/` 目录，名字与 id(`calDav`) 不符、无法加载，请按上面改名/软链。
+
+## 打包发布（维护者）
+
+```bash
+./build.sh        # 生成 dist/calDav.zip(顶层即 calDav/，仅含运行文件)
+```
+
+打 tag 后到 GitHub/Gitea 新建 Release，上传 `dist/calDav.zip` 即可。
 
 ## 使用
 
@@ -54,6 +75,24 @@ HTTP Basic（KodBox 用户名 + 密码，密码处也可填 token）。token 由
 | 时区 | Asia/Shanghai | 生成全天事件日期与提醒时刻所用时区 |
 | 默认配色 | 10 色 | 逗号分隔，按项目轮转分配 |
 | 订阅令牌有效期(天) | 365 | 订阅链接 token 的有效天数 |
+
+## 腾讯会议同步（可选）
+
+把你的腾讯会议日程同步成 KodBox 任务（运行在插件内、以你本人身份创建任务；功能移植自独立工具
+`TencentMeeting_KodBox`）。
+
+1. 打开插件设置 →「腾讯会议」分组，填写你的腾讯会议 **CalDAV 账号**（服务器默认
+   `cal.meeting.tencent.com`，用户名形如 `Cal_xxx@cal.meeting.tencent.com`），选择**目标项目**与
+   同步范围，点「测试连接」确认可达。凭据每用户各自、加密存储、不回显。
+2. 点「立即同步」：从腾讯拉取范围内会议 → 在所选项目下创建/更新任务（按会议ID去重，带开始/结束
+   时间与提醒）；会议从日历消失时按策略删除对应任务。
+3. **后台定时**（可选）：勾选「启用定时同步」并保存后，把下面命令加入系统 crontab（会以各启用
+   用户各自的身份触发同步）：
+   ```bash
+   */30 * * * * php /var/www/html/index.php "plugin/calDav/tmSyncCli&accessToken=<管理员 accessToken>"
+   ```
+
+> 单向只读：仅「腾讯 → KodBox」拉取，不回写腾讯。
 
 ## 行为说明
 

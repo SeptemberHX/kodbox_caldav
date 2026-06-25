@@ -8,15 +8,20 @@
 		"className": "font-icon ri-calendar-check-fill bg-green-6"
 	},
 	"description": "{{LNG['calDav.meta.desc']}}",
-	"keywords": "caldav,calendar,ics,webcal,project,task,项目,任务,日历",
+	"keywords": "caldav,calendar,ics,webcal,project,task,tencent,meeting,项目,任务,日历,腾讯会议",
+	"meta": {
+		"needNetwork": 1
+	},
+	"networkDesc": "{{LNG['calDav.meta.networkDesc']}}",
 	"auther": {
-		"copyright": "KodBox_CalDAV",
-		"homePage": ""
+		"copyright": "SeptemberHX",
+		"homePage": "https://git.hxgpark.com/SeptemberHX/KodBox_CalDAV"
 	},
 	"configItem": {
 		"formStyle": {
 			"tabs": {
 				"{{LNG['calDav.cfg.tabSubscribe']}}": "subscribe",
+				"{{LNG['tm.tabTitle']}}": "tmpanel",
 				"{{LNG['calDav.cfg.tabFilter']}}": "isOpen,pastMonths,futureMonths,completedAgeMonths",
 				"{{LNG['calDav.cfg.tabDisplay']}}": "calendarNamePrefix,timezone,defaultColors",
 				"{{LNG['calDav.cfg.tabAdvanced']}}": "tokenTtlDays,detail",
@@ -24,6 +29,7 @@
 			}
 		},
 		"subscribe": "",
+		"tmpanel": "",
 		"isOpen": {
 			"type": "switch",
 			"value": 1,

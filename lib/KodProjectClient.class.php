@@ -101,29 +101,80 @@ class KodProjectClient {
 	/** project 插件的任务接口路由(固定, 非用户可配) */
 	const TASK_ROUTE = 'plugin/project/taskListSelf';
 
-	/** 自调任务接口, 返回 data 部分(task/project); 失败返回 null */
-	private function fetchRaw() {
+	/** 自调 project 接口(以当前用户 accessToken); 返回完整解码 {code,data,...} | null */
+	private function postApiRaw($route, $post = array()) {
 		if (!function_exists('url_request')) { return null; }
-		$route = self::TASK_ROUTE;
-
 		$token = $this->plugin->accessToken();
 		if (!$token) { return null; }
-
 		$base = defined('APP_HOST') ? APP_HOST : '';
 		$url  = $base . 'index.php?' . $route . '&accessToken=' . rawurlencode($token);
-
-		$res = url_request($url, 'POST', array('accessToken' => $token), false, false, true, 30);
+		$post['accessToken'] = $token;
+		$res = url_request($url, 'POST', $post, false, false, true, 30);
 		if (!is_array($res) || empty($res['status'])) {
-			write_log('[calDav] fetch task failed: ' . json_encode_force(_get($res, 'code', '')), 'calDav');
+			write_log('[calDav] api ' . $route . ' failed: HTTP ' . json_encode_force(_get($res, 'code', '')), 'calDav');
 			return null;
 		}
 		$data = $res['data'];
 		if (!is_array($data)) { $data = @json_decode((string)$data, true); }
+		return is_array($data) ? $data : null;
+	}
+
+	/** taskListSelf -> data 部分(task/project); 失败返回 null */
+	private function fetchRaw() {
+		$data = $this->postApiRaw(self::TASK_ROUTE, array());
 		if (!is_array($data) || !_get($data, 'code') || !isset($data['data'])) {
-			write_log('[calDav] task api unexpected response', 'calDav');
+			write_log('[calDav] taskListSelf unexpected response', 'calDav');
 			return null;
 		}
 		return $data['data'];
+	}
+
+	// ============================ 任务写入(供腾讯会议同步) ============================
+
+	/**
+	 * 新建任务. $fields: projectID,name,desc,pid,ownerUser,meta(array timeFrom/timeTo/timeMinute).
+	 * 返回 taskID | null.
+	 */
+	public function createTask($fields) {
+		$post = array(
+			'projectID'  => (string)_get($fields, 'projectID', ''),
+			'isList'     => '0',
+			'name'       => (string)_get($fields, 'name', ''),
+			'desc'       => (string)_get($fields, 'desc', ''),
+			'pid'        => (string)_get($fields, 'pid', '0'),
+			'ownerUser'  => (string)_get($fields, 'ownerUser', ''),
+			'beforeTask' => '',
+		);
+		$meta = _get($fields, 'meta', array());
+		if (is_array($meta) && !empty($meta)) { $post['meta'] = json_encode($meta); }
+
+		$data = $this->postApiRaw('plugin/project/taskAdd', $post);
+		if (!is_array($data) || !_get($data, 'code')) { return null; }
+		$d = _get($data, 'data', null);
+		if (is_array($d)) {
+			$tid = _get($d, 'taskID', _get($d, 'id', ''));
+			return $tid !== '' ? (string)$tid : null;
+		}
+		return null;
+	}
+
+	/** 更新任务(name/desc/meta). 返回 bool */
+	public function updateTask($taskID, $fields) {
+		$post = array(
+			'taskID' => (string)$taskID,
+			'name'   => (string)_get($fields, 'name', ''),
+			'desc'   => (string)_get($fields, 'desc', ''),
+		);
+		$meta = _get($fields, 'meta', array());
+		if (is_array($meta) && !empty($meta)) { $post['meta'] = json_encode($meta); }
+		$data = $this->postApiRaw('plugin/project/taskEdit', $post);
+		return is_array($data) && _get($data, 'code') ? true : false;
+	}
+
+	/** 删除任务. 返回 bool */
+	public function removeTask($taskID) {
+		$data = $this->postApiRaw('plugin/project/taskRemove', array('taskID' => (string)$taskID));
+		return is_array($data) && _get($data, 'code') ? true : false;
 	}
 
 	/** 归一化单任务 */
