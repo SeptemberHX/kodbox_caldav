@@ -1,0 +1,87 @@
+# calDav —— KodBox 任务日历插件（CalDAV / ICS 订阅）
+
+把当前登录用户在 **「项目 / 任务」** 里的任务，以标准 **CalDAV 账户** 或 **webcal / ICS 订阅** 的形式
+提供给 Apple 日历、Thunderbird、DAVx5、Outlook、Google 日历等客户端。
+
+插件运行在 KodBox 进程内，以**登录用户身份**直接取数，**不再需要在外部保存 KodBox 用户名 / 密码**
+（这是相对 `legacy-python/` 独立服务器实现的最大改进）。
+
+## 安装
+
+1. 把本目录放到 KodBox 的 `plugins/` 下并命名为 `calDav`（或软链）：
+   ```bash
+   ln -s /path/to/KodBox_CalDAV /path/to/kodbox/plugins/calDav
+   ```
+2. 后台「应用中心 / 插件」启用 **CalDAV 日历**，按需在配置里调整过滤范围、时区、颜色等。
+3. 需要已安装并启用 KodBox 的 **「项目 / 任务（project）」** 插件（本插件通过其
+   `plugin/project/taskListSelf` 接口取数）。
+
+## 使用
+
+登录 KodBox 后，打开本插件的**设置**（应用中心 → CalDAV 日历 → 设置），第一个分组
+**「订阅链接」** 会列出当前登录用户专属的链接（含 token，可一键复制）：
+
+- **webcal / ICS 订阅链接**（只读、免密码）：整合日历 `all.ics`；
+  复制到 Outlook / Google 日历 / Apple 日历（订阅）/ Thunderbird 即可。单个项目按
+  `…/caldav/calendars/<projectId>.ics?accessToken=…` 格式订阅。
+- **完整 CalDAV 账户地址**：
+  - 根地址 + **KodBox 用户名和密码** 登录；
+  - 或路径内带 token 的地址（免密码），可直接填入 DAVx5 / Apple 日历 / Thunderbird。
+
+> 链接按登录用户即时生成：谁打开设置，看到的就是谁的日历。
+
+## 端点（基址 `index.php/caldav/`）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/caldav/all.ics?accessToken=<token>` | 合并全部项目（webcal 订阅） |
+| GET | `/caldav/calendars/<projectId>.ics?accessToken=<token>` | 单项目（webcal 订阅） |
+| GET | `/caldav/calendars/<projectId>/<taskId>.ics` | 单个事件（已删除→410） |
+| PROPFIND | `/caldav/` `/caldav/principals/` `/caldav/calendars/` `/caldav/calendars/<id>/` | CalDAV 发现 / 列表 |
+| REPORT | `/caldav/calendars/<id>/` | `calendar-query` / `calendar-multiget` |
+
+**认证**三选一：`?accessToken=`（核心自动登录）、路径内 token `/caldav/t/<token>/…`（免密码）、
+HTTP Basic（KodBox 用户名 + 密码，密码处也可填 token）。token 由本页面生成，有效期见配置
+`tokenTtlDays`（默认 365 天）；过期后回到本页面重新获取链接即可。
+
+## 配置项
+
+| 配置 | 默认 | 说明 |
+|------|------|------|
+| 开启服务 | 开 | 关闭后所有链接停止响应 |
+| 过去 / 未来月数 | 6 / 6 | 仅包含时间落在该范围内的任务（0 = 不限） |
+| 已完成保留月数 | 2 | 完成时间早于 N 个月前的已完成任务被过滤（0 = 不过滤） |
+| 时区 | Asia/Shanghai | 生成全天事件日期与提醒时刻所用时区 |
+| 默认配色 | 10 色 | 逗号分隔，按项目轮转分配 |
+| 订阅令牌有效期(天) | 365 | 订阅链接 token 的有效天数 |
+
+## 行为说明
+
+- **只读**：webcal 订阅与完整 CalDAV 账户均为只读 / 单向。日历客户端可查看任务，但在日历端
+  新建 / 修改 / 删除事件不会写回 kodbox（写操作返回 `405`）；任务请在 kodbox 内编辑。
+
+
+- **定时事件**（任务设置了具体时间）以 UTC 输出绝对时间；**全天 / 仅日期任务**用 `VALUE=DATE`
+  且结束日为次日（RFC5545），「哪一天」按配置时区计算。
+- **提醒（VALARM）** 按任务优先级分档：紧急/非常紧急 → 多次提醒且 `AUDIO`；普通 → 15/60 分钟；
+  较低 → 60 分钟；未设置 → 15 分钟。全天事件的提醒固定在事件当天（或之前）**09:00**（配置时区）。
+- 任务描述的 HTML 会转换为纯文本；看板分组（列）不会作为事件输出。
+
+## Apache 注意事项
+
+部分 Apache 配置会丢失 `Authorization` 头，导致 HTTP Basic 认证失败。可在站点根目录的 `.htaccess`
+加入（与内置 webdav 插件相同）：
+
+```apache
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+```
+
+> 使用 webcal / ICS 订阅链接（`?accessToken=`）时不依赖该头，可免去此配置。
+
+## 与 legacy-python/ 的关系
+
+`legacy-python/` 是改造前的独立 Python（Flask）CalDAV 服务器，需要单独部署并在外部配置里保存
+KodBox 账号密码。本插件以原生方式实现等价功能，归一化解析、iCalendar 生成与 CalDAV 协议逻辑
+均移植自该实现，输出保持一致。该目录仅作参考 / 回归对比，运行时不再需要。

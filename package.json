@@ -1,0 +1,92 @@
+{
+	"id": "calDav",
+	"name": "{{LNG['calDav.meta.name']}}",
+	"title": "{{LNG['calDav.meta.title']}}",
+	"version": "1.0.0",
+	"category": "tools",
+	"source": {
+		"className": "font-icon ri-calendar-check-fill bg-green-6"
+	},
+	"description": "{{LNG['calDav.meta.desc']}}",
+	"keywords": "caldav,calendar,ics,webcal,project,task,项目,任务,日历",
+	"auther": {
+		"copyright": "KodBox_CalDAV",
+		"homePage": ""
+	},
+	"configItem": {
+		"formStyle": {
+			"tabs": {
+				"{{LNG['calDav.cfg.tabSubscribe']}}": "subscribe",
+				"{{LNG['calDav.cfg.tabFilter']}}": "isOpen,pastMonths,futureMonths,completedAgeMonths",
+				"{{LNG['calDav.cfg.tabDisplay']}}": "calendarNamePrefix,timezone,defaultColors",
+				"{{LNG['calDav.cfg.tabAdvanced']}}": "tokenTtlDays,detail",
+				"{{LNG['calDav.cfg.tabAuth']}}": "pluginAuth"
+			}
+		},
+		"subscribe": "",
+		"isOpen": {
+			"type": "switch",
+			"value": 1,
+			"display": "{{LNG['calDav.cfg.isOpen']}}",
+			"desc": "{{LNG['calDav.cfg.isOpenDesc']}}"
+		},
+		"pastMonths": {
+			"type": "number",
+			"value": 6,
+			"display": "{{LNG['calDav.cfg.pastMonths']}}",
+			"desc": "{{LNG['calDav.cfg.pastMonthsDesc']}}",
+			"info": { "from": 0, "to": 120, "step": 1 }
+		},
+		"futureMonths": {
+			"type": "number",
+			"value": 6,
+			"display": "{{LNG['calDav.cfg.futureMonths']}}",
+			"desc": "{{LNG['calDav.cfg.futureMonthsDesc']}}",
+			"info": { "from": 0, "to": 120, "step": 1 }
+		},
+		"completedAgeMonths": {
+			"type": "number",
+			"value": 2,
+			"display": "{{LNG['calDav.cfg.completedAgeMonths']}}",
+			"desc": "{{LNG['calDav.cfg.completedAgeMonthsDesc']}}",
+			"info": { "from": 0, "to": 120, "step": 1 }
+		},
+		"calendarNamePrefix": {
+			"type": "input",
+			"value": "",
+			"display": "{{LNG['calDav.cfg.calendarNamePrefix']}}",
+			"desc": "{{LNG['calDav.cfg.calendarNamePrefixDesc']}}"
+		},
+		"timezone": {
+			"type": "input",
+			"value": "Asia/Shanghai",
+			"display": "{{LNG['calDav.cfg.timezone']}}",
+			"desc": "{{LNG['calDav.cfg.timezoneDesc']}}"
+		},
+		"defaultColors": {
+			"type": "textarea",
+			"value": "#FF6B6B,#4ECDC4,#45B7D1,#96CEB4,#FFEAA7,#DDA0DD,#98D8C8,#F7DC6F,#BB8FCE,#85C1E9",
+			"display": "{{LNG['calDav.cfg.defaultColors']}}",
+			"desc": "{{LNG['calDav.cfg.defaultColorsDesc']}}"
+		},
+		"tokenTtlDays": {
+			"type": "number",
+			"value": 365,
+			"display": "{{LNG['calDav.cfg.tokenTtlDays']}}",
+			"desc": "{{LNG['calDav.cfg.tokenTtlDaysDesc']}}",
+			"info": { "from": 1, "to": 3650, "step": 1 }
+		},
+		"detail": {
+			"display": "",
+			"value": "<div class='info-alert info-alert-blue p-10 align-left can-select can-right-menu mb-10'><div class='mb-15'><b>{{LNG['common.tips']}}:</b></div><li>{{LNG['calDav.tips.line1']}}</li><li>{{LNG['calDav.tips.line2']}}</li><li>{{LNG['calDav.tips.line3']}}</li></div>"
+		},
+		"pluginAuth": {
+			"type": "userSelect",
+			"value": { "all": 1 },
+			"display": "{{LNG['admin.plugin.auth']}}",
+			"desc": "{{LNG['admin.plugin.authDesc']}}",
+			"info": { "type": "mutil", "user": "mutil", "group": "mutil", "role": "mutil" },
+			"require": 1
+		}
+	}
+}
