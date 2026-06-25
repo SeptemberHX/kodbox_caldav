@@ -33,7 +33,7 @@ return array(
 	'tm.syncFail'     => 'Sync failed',
 	'tm.syncDone'     => 'Done: created %d, updated %d, deleted %d, total %d',
 	'tm.neverSynced'  => 'Never synced',
-	'tm.cronHint'     => 'Background: add the command below to system crontab (e.g. every 30 min) to trigger each user\'s sync:',
+	'tm.cronHint'     => 'Background sync runs automatically when the site gets traffic (about every 15 min, needs shell_exec) — no manual step required. If shell_exec is disabled or the site is idle, use system cron instead:',
 
 	// config tabs
 	'calDav.cfg.tabSubscribe' => 'Subscription',

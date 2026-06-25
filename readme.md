@@ -86,11 +86,13 @@ HTTP Basic（KodBox 用户名 + 密码，密码处也可填 token）。token 由
    同步范围，点「测试连接」确认可达。凭据每用户各自、加密存储、不回显。
 2. 点「立即同步」：从腾讯拉取范围内会议 → 在所选项目下创建/更新任务（按会议ID去重，带开始/结束
    时间与提醒）；会议从日历消失时按策略删除对应任务。
-3. **后台定时**（可选）：勾选「启用定时同步」并保存后，把下面命令加入系统 crontab（会以各启用
-   用户各自的身份触发同步）：
+3. **后台定时**：勾选「启用定时同步」并保存后即可，**无需手动执行命令**——只要站点有人访问，
+   插件会借流量自动在后台同步（经缓存节流，约每 15 分钟一次，需服务器允许 `shell_exec`）。
+   仅当服务器**禁用了 `shell_exec`** 或**长期无人访问**时，才需要手动加一条系统 cron 兜底：
    ```bash
-   */30 * * * * php /var/www/html/index.php "plugin/calDav/tmSyncCli&accessToken=<管理员 accessToken>"
+   */15 * * * * php /var/www/html/index.php "plugin/calDav/tmSyncCli"
    ```
+   > CLI 方式无需 accessToken（`tmSyncCli` 对 CLI 放行，内部再以各启用用户的令牌分别同步）。
 
 > 单向只读：仅「腾讯 → KodBox」拉取，不回写腾讯。
 

@@ -33,7 +33,7 @@ return array(
 	'tm.syncFail'     => '同步失败',
 	'tm.syncDone'     => '同步完成：新建 %d，更新 %d，删除 %d，共 %d',
 	'tm.neverSynced'  => '尚未同步',
-	'tm.cronHint'     => '后台定时：将下面命令加入系统 crontab（如每 30 分钟），以各用户身份触发同步：',
+	'tm.cronHint'     => '后台定时：站点有人访问时会自动后台同步（约每 15 分钟一次，需服务器允许 shell_exec），无需手动操作。若服务器禁用了 shell_exec 或长期无人访问，可改用系统 cron：',
 
 	// 配置-分组
 	'calDav.cfg.tabSubscribe' => '订阅链接',
