@@ -33,7 +33,7 @@ return array(
 	'tm.syncFail'     => 'Sync failed',
 	'tm.syncDone'     => 'Done: created %d, updated %d, deleted %d, total %d',
 	'tm.neverSynced'  => 'Never synced',
-	'tm.cronHint'     => 'Background sync runs automatically when the site gets traffic (about every 15 min, needs shell_exec) — no manual step required. If shell_exec is disabled or the site is idle, use system cron instead:',
+	'tm.cronHint'     => 'Scheduling is set at the deployment layer: recommended a docker-compose cron sidecar that runs every 15 min (restart:always, survives restarts), or a host/container crontab. Both just call:',
 
 	// config tabs
 	'calDav.cfg.tabSubscribe' => 'Subscription',

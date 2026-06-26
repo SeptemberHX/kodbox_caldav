@@ -33,7 +33,7 @@ return array(
 	'tm.syncFail'     => '同步失败',
 	'tm.syncDone'     => '同步完成：新建 %d，更新 %d，删除 %d，共 %d',
 	'tm.neverSynced'  => '尚未同步',
-	'tm.cronHint'     => '后台定时：站点有人访问时会自动后台同步（约每 15 分钟一次，需服务器允许 shell_exec），无需手动操作。若服务器禁用了 shell_exec 或长期无人访问，可改用系统 cron：',
+	'tm.cronHint'     => '后台定时由部署侧配置：推荐在 docker-compose 加一个每 15 分钟触发一次的 cron 边车容器（restart:always，重启自动恢复）；或用宿主/容器的系统 crontab。两者都是调用下面这条命令：',
 
 	// 配置-分组
 	'calDav.cfg.tabSubscribe' => '订阅链接',

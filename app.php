@@ -40,31 +40,9 @@ class calDavPlugin extends PluginBase {
 	 * 前端方法(?plugin/calDav/<method>)由框架直接派发到本类方法, 不在此处理.
 	 */
 	public function route() {
-		$this->maybeAutoSync();
 		if (!defined('MOD') || strtolower(MOD) !== 'caldav') { return; }
 		$this->server()->run();
 		exit;
-	}
-
-	/**
-	 * 后台自动同步(免手动 cron): 借站点流量驱动, 经 Cache 节流, 每隔一段时间派生一个 detached
-	 * CLI 进程执行 tmSyncCli(它再以各启用用户身份触发同步). 需 shell_exec; 否则回退到手动 cron。
-	 * 仅当存在「已启用同步」的用户时才派生; 对绝大多数请求只是一次 Cache 读取, 开销可忽略。
-	 */
-	private function maybeAutoSync() {
-		if (!function_exists('shell_exec') || !class_exists('Cache')) { return; }
-		$now = time();
-		$last = intval(Cache::get('calDavTmAutoLast'));
-		if ($last && ($now - $last) < 900) { return; }   // 15 分钟节流
-		Cache::set('calDavTmAutoLast', $now, 3600);
-		try {
-			$this->store()->initTables();
-			if (count($this->store()->enabledConfigs()) === 0) { return; } // 无启用用户则不派生
-		} catch (Exception $e) { return; }
-		$php = function_exists('phpBinCommand') ? phpBinCommand() : (defined('PHP_BINARY') ? PHP_BINARY : '');
-		if (!$php || !defined('BASIC_PATH')) { return; }
-		$cmd = $php . ' ' . escapeshellarg(BASIC_PATH . 'index.php') . ' ' . escapeshellarg('plugin/calDav/tmSyncCli') . ' > /dev/null 2>&1 &';
-		@shell_exec($cmd);
 	}
 
 	// ============================ 生命周期 ============================
@@ -370,21 +348,8 @@ class calDavPlugin extends PluginBase {
 	 * CLI/cron: 遍历所有已启用用户, 以各自 syncToken 经 HTTP 自调 tmSync(在本人身份下同步).
 	 * 仅 CLI 或 root 可调.
 	 */
-	public function tmSyncCli() {
-		if (PHP_SAPI !== 'cli' && !KodUser::isRoot()) { show_json('forbidden', false); }
-		// 防止重叠运行(自动派生 + cron 同时触发等)
-		$hasCache = class_exists('Cache');
-		if ($hasCache) {
-			$lock = intval(Cache::get('calDavTmCliLock'));
-			if ($lock && (time() - $lock) < 1800) {
-				if (PHP_SAPI === 'cli') { return; }
-				show_json('another run in progress', true);
-			}
-			Cache::set('calDavTmCliLock', time(), 1800);
-		}
-		$this->store()->initTables();
-		if (function_exists('ignore_timeout')) { ignore_timeout(); }
-		@set_time_limit(0);
+	/** 同步全部启用用户(各自身份, 经 HTTP 自调 tmSync); 返回 array(done,skip). 供守护进程与 cron 复用 */
+	private function runAllEnabled() {
 		$base = defined('APP_HOST') ? rtrim(APP_HOST, '/') : '';
 		$done = 0; $skip = 0;
 		foreach ($this->store()->enabledConfigs() as $c) {
@@ -394,9 +359,18 @@ class calDavPlugin extends PluginBase {
 			url_request($url, 'POST', array('accessToken' => $tok), false, false, true, 180);
 			$done++;
 		}
-		if ($hasCache) { Cache::remove('calDavTmCliLock'); }
-		write_log("[calDav] tmSyncCli done=$done skip=$skip", 'calDav');
-		show_json("triggered=$done skipped=$skip", true);
+		return array('done' => $done, 'skip' => $skip);
+	}
+
+	/** cron/sidecar: 同步一次全部启用用户(CLI 放行; web 需 root) */
+	public function tmSyncCli() {
+		if (PHP_SAPI !== 'cli' && !KodUser::isRoot()) { show_json('forbidden', false); }
+		$this->store()->initTables();
+		if (function_exists('ignore_timeout')) { ignore_timeout(); }
+		@set_time_limit(0);
+		$r = $this->runAllEnabled();
+		write_log("[calDav] tmSyncCli done={$r['done']} skip={$r['skip']}", 'calDav');
+		show_json("triggered={$r['done']} skipped={$r['skip']}", true);
 	}
 
 	// ---- 密钥(腾讯密码 / syncToken 加密存储) ----

@@ -86,13 +86,25 @@ HTTP Basic（KodBox 用户名 + 密码，密码处也可填 token）。token 由
    同步范围，点「测试连接」确认可达。凭据每用户各自、加密存储、不回显。
 2. 点「立即同步」：从腾讯拉取范围内会议 → 在所选项目下创建/更新任务（按会议ID去重，带开始/结束
    时间与提醒）；会议从日历消失时按策略删除对应任务。
-3. **后台定时**：勾选「启用定时同步」并保存后即可，**无需手动执行命令**——只要站点有人访问，
-   插件会借流量自动在后台同步（经缓存节流，约每 15 分钟一次，需服务器允许 `shell_exec`）。
-   仅当服务器**禁用了 `shell_exec`** 或**长期无人访问**时，才需要手动加一条系统 cron 兜底：
-   ```bash
-   */15 * * * * php /var/www/html/index.php "plugin/calDav/tmSyncCli"
+3. **后台定时**：勾选「启用定时同步」并保存。定时触发在**部署侧**配置（插件本身不常驻进程）。
+   **推荐**：在 `docker-compose.yml` 加一个每 15 分钟触发一次的 cron 边车容器（与主服务同镜像、
+   `restart: always`，重启自动恢复）：
+   ```yaml
+   caldav-cron:
+     image: kodcloud/kodbox
+     restart: always
+     depends_on: [app]
+     env_file: [db.env]
+     environment: [MYSQL_HOST=db, REDIS_HOST=redis]
+     volumes: ["./site:/var/www/html"]
+     networks: [my_custom_network]
+     entrypoint: ["sh","-lc","sleep 30; while true; do php /var/www/html/index.php 'plugin/calDav/tmSyncCli' >/dev/null 2>&1; sleep 900; done"]
    ```
-   > CLI 方式无需 accessToken（`tmSyncCli` 对 CLI 放行，内部再以各启用用户的令牌分别同步）。
+   或用宿主 / 容器的系统 crontab（等效）：
+   ```bash
+   */15 * * * * docker exec <app容器> php /var/www/html/index.php "plugin/calDav/tmSyncCli"
+   ```
+   > `tmSyncCli` 对 CLI 放行、无需 accessToken，内部再以各启用用户的令牌分别同步。
 
 > 单向只读：仅「腾讯 → KodBox」拉取，不回写腾讯。
 
