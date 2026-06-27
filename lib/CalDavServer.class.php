@@ -131,13 +131,44 @@ class CalDavServer {
 		$key = substr(md5('kodbox_' . $systemPass), 0, 15);
 		$sign = Mcrypt::decode($token, $key);
 		if (!$sign) { return false; }
-		Session::sign($sign);
-		// 还原会话后确立用户上下文(define USER_ID 等)
-		if (KodUser::isLogin()) {
-			Action('user.index')->loginCheck();
-			return KodUser::isLogin() ? true : false;
+
+		// 这里运行时机晚于 kodbox 的 initSession/loginCheck。若请求没有带
+		// ?accessToken=，核心已经为当前请求初始化了一个匿名/空 session；
+		// 此时单纯 Session::sign($sign) 不一定会把目标 session 内容重新灌入
+		// 当前内存态，导致 /caldav/t/<token>/ 在 PROPFIND 下仍 401。
+		// 因此先按 sign 显式读取目标 session 中的 kodUser，再切换/补齐当前
+		// session 与 KodUser 上下文；这也兼容 Basic 密码处直接填 token。
+		$sessionUser = null;
+		if (method_exists('Session', 'getBySign')) {
+			$sessionData = Session::getBySign($sign);
+			if (is_array($sessionData) && isset($sessionData['kodUser']) && is_array($sessionData['kodUser'])) {
+				$sessionUser = $sessionData['kodUser'];
+			}
 		}
-		return false;
+
+		Session::sign($sign);
+		if (!$sessionUser) {
+			$currentUser = Session::get('kodUser');
+			if (is_array($currentUser)) { $sessionUser = $currentUser; }
+		}
+		if (!is_array($sessionUser) || empty($sessionUser['userID'])) { return false; }
+
+		// 取最新用户信息并建立当前请求的登录态；避免原 session 中用户信息过旧。
+		$user = Model('User')->getInfoFull($sessionUser['userID']);
+		if (!is_array($user) || empty($user['userID']) || (string)_get($user, 'status', '1') === '0' || (string)_get($user, 'roleID', '') === '') {
+			return false;
+		}
+		Session::set('kodUser', $user);
+		Session::set('pathSafe-userIsLogin', '1');
+		if (method_exists('KodUser', 'set')) { KodUser::set((int)$user['userID']); }
+
+		// 补齐管理员标记；userDataInit 内也会做，但这里不依赖其内部 define 流程。
+		$role = Model('SystemRole')->listData($user['roleID']);
+		$GLOBALS['isRoot'] = (is_array($role) && (string)_get($role, 'administrator', '0') === '1') ? 1 : 0;
+		if (function_exists('Action')) {
+			try { Action('user.index')->loginCheck(); } catch (Exception $e) {}
+		}
+		return KodUser::isLogin() ? true : false;
 	}
 
 	/** HTTP Basic: kodbox 用户名+密码 -> userInfo + loginSuccess(移植 webdavServerKod::checkUser) */
@@ -225,6 +256,17 @@ class CalDavServer {
 
 	private function propfindPrincipals($seg, $depth) {
 		$doc = $this->newDoc($ms);
+
+		// 访问具体 principal 时(尤其 Depth:0), 只返回目标 principal。
+		// 部分客户端(鸿蒙日历/libcurl-agent)只读取 multistatus 的第一个 response；
+		// 若先返回 /principals/ 集合，会忽略后面的 calendar-home-set 并判定连接失败。
+		if (count($seg) >= 2 && $seg[1] !== '') {
+			$wantUser = $seg[1];
+			$ms->appendChild($this->principalResponse($doc, $wantUser));
+			$this->outXml($doc);
+			return;
+		}
+
 		// principals 集合
 		$collProps = array(
 			$this->resourcetype($doc, array('collection')),
@@ -232,29 +274,35 @@ class CalDavServer {
 		);
 		$ms->appendChild($this->responseEl($doc, $this->hrefBase . '/principals/', $collProps));
 
-		$wantUser = (count($seg) >= 2) ? $seg[1] : ($depth > 0 ? $this->userName() : '');
-		if ($wantUser !== '') {
-			$userProps = array(
-				$this->resourcetype($doc, array('principal')),
-				$this->el($doc, self::NS_DAV, 'D:displayname', $wantUser),
-				$this->hrefProp($doc, self::NS_CAL, 'C:calendar-home-set', $this->hrefBase . '/calendars/'),
-			);
-			$ms->appendChild($this->responseEl($doc, $this->hrefBase . '/principals/' . $wantUser . '/', $userProps));
+		if ($depth > 0) {
+			$ms->appendChild($this->principalResponse($doc, $this->userName()));
 		}
 		$this->outXml($doc);
 	}
 
+	/** 当前用户 principal response */
+	private function principalResponse($doc, $userName) {
+		$userProps = array(
+			$this->resourcetype($doc, array('principal')),
+			$this->el($doc, self::NS_DAV, 'D:displayname', $userName),
+			$this->hrefProp($doc, self::NS_DAV, 'D:principal-URL', $this->hrefBase . '/principals/' . $userName . '/'),
+			$this->hrefProp($doc, self::NS_DAV, 'D:current-user-principal', $this->hrefBase . '/principals/' . $userName . '/'),
+			$this->hrefProp($doc, self::NS_CAL, 'C:calendar-home-set', $this->hrefBase . '/calendars/'),
+		);
+		return $this->responseEl($doc, $this->hrefBase . '/principals/' . $userName . '/', $userProps);
+	}
+
 	private function propfindCalendars($depth) {
 		$doc = $this->newDoc($ms);
-		$ms->appendChild($this->responseEl($doc, $this->hrefBase . '/calendars/', array(
-			$this->resourcetype($doc, array('collection')),
-			$this->el($doc, self::NS_DAV, 'D:displayname', 'Calendars'),
-		)));
 		if ($depth > 0) {
 			foreach ($this->plugin->client()->getProjects() as $project) {
 				$ms->appendChild($this->calendarResponse($doc, $project, false));
 			}
 		}
+		$ms->appendChild($this->responseEl($doc, $this->hrefBase . '/calendars/', array(
+			$this->resourcetype($doc, array('collection')),
+			$this->el($doc, self::NS_DAV, 'D:displayname', 'Calendars'),
+		)));
 		$this->outXml($doc);
 	}
 
@@ -362,7 +410,11 @@ class CalDavServer {
 			$this->outIcs($ics, 'kodbox-all.ics');
 			return;
 		}
-		if (count($seg) === 0) { $this->infoPage(); return; }
+		if (count($seg) === 0) {
+			$ics = $this->plugin->ics()->buildCombined($this->plugin->client()->getProjects());
+			$this->outIcs($ics, 'kodbox-all.ics');
+			return;
+		}
 
 		if ($seg[0] === 'calendars') {
 			// /calendars/<id>.ics
