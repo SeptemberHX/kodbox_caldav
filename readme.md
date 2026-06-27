@@ -130,7 +130,81 @@ KodBox 把 CalDAV 挂在子路径 `…/index.php/caldav/`，而很多客户端�
 - 账号密码：`https://<域名>/index.php/caldav/` + KodBox 用户名/密码
 - 免密 token：`https://<域名>/index.php/caldav/t/<token>/`（token 见设置页）
 
-**方式 B：独立子域名把 CalDAV 放到「域名根」（复刻旧体验，可只填域名，华为友好）**
+即使使用完整地址，反代也必须透传 `Authorization` 头，否则 HTTP Basic 会一直 401：
+
+```nginx
+location / {
+    proxy_pass http://kodbox-upstream;                    # 改成你的 kodbox 上游
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Authorization $http_authorization;   # 关键: 透传 Basic 认证
+    proxy_set_header Accept-Encoding "";                  # 可选: 避免上游压缩影响调试/改写
+    client_max_body_size 2000M;
+}
+```
+
+> 注意：`proxy_set_header Accept-Encoding "";` 必须使用英文半角双引号，不要写成中文弯引号 `“”`。
+
+**方式 B：仍使用 KodBox 域名，让「只填域名」也尽量可发现（华为友好）**
+如果客户端只允许/倾向填写 `https://<域名>`，建议在 KodBox 反代中额外处理 `.well-known`
+和域名根的 `PROPFIND/OPTIONS`。尽量使用**内部 rewrite/proxy**，不要只做 `301`；不少移动端会在
+`PROPFIND` 跳转后丢失认证或直接不跟随跳转。
+
+```nginx
+# CalDAV/CardDAV 自动发现：内部转到插件根，避免 301 后认证丢失
+location = /.well-known/caldav {
+    rewrite ^ /index.php/caldav/ break;
+    proxy_pass http://kodbox-upstream;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Authorization $http_authorization;
+}
+
+location = /.well-known/carddav {
+    rewrite ^ /index.php/caldav/ break;
+    proxy_pass http://kodbox-upstream;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Authorization $http_authorization;
+}
+
+# 华为/鸿蒙等客户端可能直接对域名根 PROPFIND；根路径 GET 仍交给 KodBox 首页
+location = / {
+    if ($request_method = PROPFIND) { rewrite ^ /index.php/caldav/ break; }
+    if ($request_method = OPTIONS)  { rewrite ^ /index.php/caldav/ break; }
+
+    proxy_pass http://kodbox-upstream;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Authorization $http_authorization;
+}
+
+location / {
+    proxy_pass http://kodbox-upstream;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header Accept-Encoding "";
+    proxy_buffering off;
+    client_max_body_size 2000M;
+}
+```
+
+上例里的 `kodbox-upstream` 可以是容器/内网地址，如 `http://192.168.1.135:8002`。
+在这些带 `rewrite` 的 CalDAV 特殊 location 中，建议 `proxy_pass` 写成 `http://kodbox-upstream`
+（不要带尾部 `/`），这样改写后的 URI 会按预期传给上游。
+
+**方式 C：独立子域名把 CalDAV 放到「域名根」（复刻旧体验，可只填域名，最稳）**
 在外部反向代理为 `caldav.<域名>` 建 vhost，根反代到插件基址，并用 `X-Caldav-Base` 让插件输出
 根相对 href：
 ```nginx
@@ -138,10 +212,26 @@ server {
     listen 443 ssl;
     server_name caldav.hxgpark.com;
     # ssl_certificate ...;
-    location = /.well-known/caldav  { return 301 /; }
-    location = /.well-known/carddav { return 301 /; }
+
+    location = /.well-known/caldav {
+        rewrite ^ /index.php/caldav/ break;
+        proxy_pass http://kodbox-upstream;
+        proxy_set_header Host kodbox.hxgpark.com;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Caldav-Base /;
+    }
+    location = /.well-known/carddav {
+        rewrite ^ /index.php/caldav/ break;
+        proxy_pass http://kodbox-upstream;
+        proxy_set_header Host kodbox.hxgpark.com;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Caldav-Base /;
+    }
+
     location / {
-        proxy_pass http://kodbox-upstream;                  # 改成你的 kodbox 上游
+        proxy_pass http://kodbox-upstream;                   # 改成你的 kodbox 上游; 不带尾部 /
         proxy_set_header Host kodbox.hxgpark.com;            # 命中 kodbox vhost
         proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Authorization $http_authorization;  # 关键: 透传认证
@@ -152,9 +242,27 @@ server {
 ```
 客户端只填 `caldav.hxgpark.com` + 账号密码即可发现连接。
 
-> 跳转里的 scheme 坑：`.well-known` 的 301 若写在**外部** nginx（TLS 终止处），`$scheme` 是 https，没问题；
-> 若写在 kodbox 容器内 nginx（其后端是 http），`$scheme` 会得到 `http://` 导致跳转后丢认证——
-> 这时改用相对跳转 `return 301 /index.php/caldav/;` 或写死 `https://`。
+### 反代验证
+
+配置完成后，可用 curl 验证（把用户名、地址替换成自己的）：
+
+```bash
+curl -k -u '用户名:密码' -X PROPFIND \
+  -H 'Depth: 0' \
+  -H 'Content-Type: application/xml; charset=utf-8' \
+  --data '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:current-user-principal/><c:calendar-home-set/><d:resourcetype/></d:prop></d:propfind>' \
+  https://<域名>/index.php/caldav/
+```
+
+正常应返回 `HTTP 207`，响应头包含 `DAV: 1, 2, 3, calendar-access`，XML 里包含
+`calendar-home-set`。若完整地址正常、只填域名失败，继续验证：
+
+```bash
+curl -k -u '用户名:密码' -X PROPFIND -H 'Depth: 0' https://<域名>/
+curl -k -u '用户名:密码' -X PROPFIND -H 'Depth: 0' https://<域名>/.well-known/caldav
+```
+
+这两条也应最终返回 `207` 或至少内部到达 `/index.php/caldav/`，不应返回 nginx 的 `405`。
 
 ## Apache 注意事项
 
