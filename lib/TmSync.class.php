@@ -16,25 +16,25 @@ class TmSync {
 		$this->plugin = $plugin;
 	}
 
-	/** 同步当前登录用户; 返回统计数组 */
-	public function syncCurrent() {
+	/** 同步当前登录用户; $trigger=manual|cron; 返回统计数组 */
+	public function syncCurrent($trigger = 'manual') {
 		$userID = KodUser::id();
 		$config = $this->plugin->store()->getConfig($userID);
 		if (!$config) { return array('error' => '尚未配置腾讯会议同步'); }
-		return $this->syncUser($userID, $config);
+		return $this->syncUser($userID, $config, $trigger);
 	}
 
-	/** 同步某用户 */
-	public function syncUser($userID, $config) {
+	/** 同步某用户; 每次运行(成功或失败)都写一条历史 */
+	public function syncUser($userID, $config, $trigger = 'manual') {
 		$stats = array('created' => 0, 'updated' => 0, 'skipped' => 0, 'deleted' => 0, 'total' => 0, 'error' => '');
 
 		$server  = trim((string)_get($config, 'server', ''));
 		$calUser = trim((string)_get($config, 'calUser', ''));
 		$pass    = $this->plugin->decryptSecret(_get($config, 'calPassEnc', ''));
-		if ($server === '' || $calUser === '' || $pass === '') { $stats['error'] = '腾讯 CalDAV 账号未配置完整'; return $stats; }
+		if ($server === '' || $calUser === '' || $pass === '') { $stats['error'] = '腾讯 CalDAV 账号未配置完整'; return $this->finish($userID, $trigger, $stats); }
 
 		$projectID = trim((string)_get($config, 'projectID', ''));
-		if ($projectID === '' || $projectID === '0') { $stats['error'] = '未设置目标项目'; return $stats; }
+		if ($projectID === '' || $projectID === '0') { $stats['error'] = '未设置目标项目'; return $this->finish($userID, $trigger, $stats); }
 
 		$daysAhead = max(0, (int)_get($config, 'daysAhead', 30));
 		$daysBack  = max(0, (int)_get($config, 'daysBack', 0));
@@ -46,10 +46,10 @@ class TmSync {
 		$events = $fetcher->getEvents($start, $end);
 		if (empty($events)) {
 			$err = $fetcher->lastError();
-			if ($err) { $stats['error'] = $err; return $stats; }
+			if ($err) { $stats['error'] = $err; return $this->finish($userID, $trigger, $stats); }
 			// 无事件且无错误: 不做删除处理(避免一次抓空导致误删), 直接结束
 			$this->plugin->store()->touchSync($userID, '0 事件');
-			return $stats;
+			return $this->finish($userID, $trigger, $stats);
 		}
 		$stats['total'] = count($events);
 
@@ -97,10 +97,26 @@ class TmSync {
 		$result = sprintf('新建%d 更新%d 跳过%d 删除%d / 共%d',
 			$stats['created'], $stats['updated'], $stats['skipped'], $stats['deleted'], $stats['total']);
 		$store->touchSync($userID, $result);
-		return $stats;
+		return $this->finish($userID, $trigger, $stats);
 	}
 
 	// ============================ 内部 ============================
+
+	/** 写一条同步历史并返回 stats(所有退出路径统一经此) */
+	private function finish($userID, $trigger, $stats) {
+		try {
+			$this->plugin->store()->addLog($userID, array(
+				'triggerBy' => ($trigger === 'cron' ? 'cron' : 'manual'),
+				'ok'        => empty($stats['error']) ? 1 : 0,
+				'created'   => (int)_get($stats, 'created', 0),
+				'updated'   => (int)_get($stats, 'updated', 0),
+				'deleted'   => (int)_get($stats, 'deleted', 0),
+				'total'     => (int)_get($stats, 'total', 0),
+				'message'   => !empty($stats['error']) ? mb_substr((string)$stats['error'], 0, 250) : '',
+			));
+		} catch (Exception $e) {}
+		return $stats;
+	}
 
 	private function eventKey($ev) {
 		$mid = trim((string)_get($ev, 'meetingId', ''));

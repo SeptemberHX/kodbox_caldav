@@ -120,6 +120,42 @@ HTTP Basic（KodBox 用户名 + 密码，密码处也可填 token）。token 由
   较低 → 60 分钟；未设置 → 15 分钟。全天事件的提醒固定在事件当天（或之前）**09:00**（配置时区）。
 - 任务描述的 HTML 会转换为纯文本；看板分组（列）不会作为事件输出。
 
+## 自动发现（只填域名）与反向代理
+
+KodBox 把 CalDAV 挂在子路径 `…/index.php/caldav/`，而很多客户端（尤其**华为日历**）做自动发现时
+会直接对**域名根**发 PROPFIND、或不跟随跨路径的 `.well-known` 301 —— 于是「只填域名」连不上
+（kodbox 对域名根的 PROPFIND 直接 405、对 `/.well-known/caldav` 直接 404）。
+
+**方式 A：客户端直接填完整地址（最省事）**
+- 账号密码：`https://<域名>/index.php/caldav/` + KodBox 用户名/密码
+- 免密 token：`https://<域名>/index.php/caldav/t/<token>/`（token 见设置页）
+
+**方式 B：独立子域名把 CalDAV 放到「域名根」（复刻旧体验，可只填域名，华为友好）**
+在外部反向代理为 `caldav.<域名>` 建 vhost，根反代到插件基址，并用 `X-Caldav-Base` 让插件输出
+根相对 href：
+```nginx
+server {
+    listen 443 ssl;
+    server_name caldav.hxgpark.com;
+    # ssl_certificate ...;
+    location = /.well-known/caldav  { return 301 /; }
+    location = /.well-known/carddav { return 301 /; }
+    location / {
+        proxy_pass http://kodbox-upstream;                  # 改成你的 kodbox 上游
+        proxy_set_header Host kodbox.hxgpark.com;            # 命中 kodbox vhost
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Authorization $http_authorization;  # 关键: 透传认证
+        proxy_set_header X-Caldav-Base /;                    # 让 href 为 /principals、/calendars …
+        rewrite ^/(.*)$ /index.php/caldav/$1 break;          # 本域根 -> 插件基址
+    }
+}
+```
+客户端只填 `caldav.hxgpark.com` + 账号密码即可发现连接。
+
+> 跳转里的 scheme 坑：`.well-known` 的 301 若写在**外部** nginx（TLS 终止处），`$scheme` 是 https，没问题；
+> 若写在 kodbox 容器内 nginx（其后端是 http），`$scheme` 会得到 `http://` 导致跳转后丢认证——
+> 这时改用相对跳转 `return 301 /index.php/caldav/;` 或写死 `https://`。
+
 ## Apache 注意事项
 
 部分 Apache 配置会丢失 `Authorization` 头，导致 HTTP Basic 认证失败。可在站点根目录的 `.htaccess`

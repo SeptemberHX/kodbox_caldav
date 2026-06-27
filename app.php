@@ -227,8 +227,32 @@ class calDavPlugin extends PluginBase {
 
 		$cron = htmlspecialchars((defined('APP_HOST') ? rtrim(APP_HOST, '/') : '') . '/index.php "plugin/calDav/tmSyncCli&accessToken=<管理员 accessToken>"', ENT_QUOTES);
 		$h .= "<div class='cd-hint' style='margin-top:12px'>" . LNG('tm.cronHint') . "<br/><code class='cd-code'>php $cron</code></div>";
-		$h .= "</div></div>";
+		$h .= "</div>";                  // 关闭表单 box
+		$h .= $this->tmHistoryHtml();    // 同步历史 box
+		$h .= "</div>";                  // 关闭 cd-pane
 		return $h;
+	}
+
+	/** 同步历史(最近10条; 手动/定时均记) */
+	private function tmHistoryHtml() {
+		$logs = $this->store()->recentLogs(KodUser::id(), 10);
+		$h = "<div class='cd-box'><div class='cd-title'>" . LNG('tm.historyTitle') . "</div>";
+		if (empty($logs)) {
+			return $h . "<div class='cd-hint'>" . LNG('tm.noHistory') . "</div></div>";
+		}
+		foreach ($logs as $r) {
+			$t = date('Y-m-d H:i', intval(_get($r, 'syncTime', 0)));
+			$trig = ((string)_get($r, 'triggerBy', '') === 'cron') ? LNG('tm.tCron') : LNG('tm.tManual');
+			if (intval(_get($r, 'ok', 1)) === 1) {
+				$res = '✓ ' . sprintf(LNG('tm.histResult'), (int)_get($r, 'created', 0), (int)_get($r, 'updated', 0), (int)_get($r, 'deleted', 0), (int)_get($r, 'total', 0));
+				$style = '';
+			} else {
+				$res = '✗ ' . htmlspecialchars((string)_get($r, 'message', ''), ENT_QUOTES);
+				$style = 'color:#e06c5a;';
+			}
+			$h .= "<div class='cd-row' style='font-size:12px;$style'><span style='color:#999'>" . $t . "</span> · " . $trig . " · " . $res . "</div>";
+		}
+		return $h . "</div>";
 	}
 
 	/** 生成按钮内联 JS(收集表单 -> POST 端点 -> 写状态); 全用单引号, 不含双引号 */
@@ -317,13 +341,14 @@ class calDavPlugin extends PluginBase {
 		show_json(LNG('tm.testFail') . ': ' . _get($r, 'error', '?'), false);
 	}
 
-	/** 立即同步(本人; 同步执行) */
+	/** 立即同步(本人; 同步执行). trigger=manual(按钮) / cron(定时自调) */
 	public function tmSync() {
 		KodUser::checkLogin();
 		$this->store()->initTables();
 		if (function_exists('ignore_timeout')) { ignore_timeout(); }
 		@set_time_limit(0);
-		$stats = $this->tmEngine()->syncCurrent();
+		$trigger = (trim((string)_get($this->in, 'trigger', '')) === 'cron') ? 'cron' : 'manual';
+		$stats = $this->tmEngine()->syncCurrent($trigger);
 		if (!empty($stats['error'])) { show_json(LNG('tm.syncFail') . ': ' . $stats['error'], false); }
 		$msg = sprintf(LNG('tm.syncDone'), (int)_get($stats, 'created', 0), (int)_get($stats, 'updated', 0),
 			(int)_get($stats, 'deleted', 0), (int)_get($stats, 'total', 0));
@@ -355,8 +380,8 @@ class calDavPlugin extends PluginBase {
 		foreach ($this->store()->enabledConfigs() as $c) {
 			$tok = $this->decryptSecret(_get($c, 'syncToken', ''));
 			if (!$tok || !function_exists('url_request')) { $skip++; continue; }
-			$url = $base . '/index.php?plugin/calDav/tmSync&accessToken=' . rawurlencode($tok);
-			url_request($url, 'POST', array('accessToken' => $tok), false, false, true, 180);
+			$url = $base . '/index.php?plugin/calDav/tmSync&accessToken=' . rawurlencode($tok) . '&trigger=cron';
+			url_request($url, 'POST', array('accessToken' => $tok, 'trigger' => 'cron'), false, false, true, 180);
 			$done++;
 		}
 		return array('done' => $done, 'skip' => $skip);

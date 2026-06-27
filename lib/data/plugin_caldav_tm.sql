@@ -1,5 +1,4 @@
-DROP TABLE IF EXISTS `plugin_caldav_tm_config`;
-CREATE TABLE `plugin_caldav_tm_config` (
+CREATE TABLE IF NOT EXISTS `plugin_caldav_tm_config` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `userID` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '所属用户',
   `server` varchar(255) NOT NULL DEFAULT '' COMMENT '腾讯会议 CalDAV 服务器',
@@ -22,8 +21,7 @@ CREATE TABLE `plugin_caldav_tm_config` (
   UNIQUE KEY `userID` (`userID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='calDav 腾讯会议同步-每用户配置';
 
-DROP TABLE IF EXISTS `plugin_caldav_tm_state`;
-CREATE TABLE `plugin_caldav_tm_state` (
+CREATE TABLE IF NOT EXISTS `plugin_caldav_tm_state` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `userID` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '所属用户',
   `meetingKey` varchar(191) NOT NULL DEFAULT '' COMMENT '会议ID或UID',
@@ -38,3 +36,18 @@ CREATE TABLE `plugin_caldav_tm_state` (
   UNIQUE KEY `uk_user_key` (`userID`,`meetingKey`),
   KEY `userID` (`userID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='calDav 腾讯会议同步-状态';
+
+CREATE TABLE IF NOT EXISTS `plugin_caldav_tm_log` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `userID` bigint(20) unsigned NOT NULL DEFAULT '0' COMMENT '所属用户',
+  `syncTime` int(11) unsigned NOT NULL DEFAULT '0' COMMENT '同步时间',
+  `triggerBy` varchar(16) NOT NULL DEFAULT '' COMMENT '触发方式 manual/cron',
+  `ok` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否成功',
+  `created` int(11) NOT NULL DEFAULT '0',
+  `updated` int(11) NOT NULL DEFAULT '0',
+  `deleted` int(11) NOT NULL DEFAULT '0',
+  `total` int(11) NOT NULL DEFAULT '0',
+  `message` varchar(255) NOT NULL DEFAULT '' COMMENT '错误/说明',
+  PRIMARY KEY (`id`),
+  KEY `userID` (`userID`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='calDav 腾讯会议同步-历史';

@@ -34,6 +34,11 @@ return array(
 	'tm.syncDone'     => 'Done: created %d, updated %d, deleted %d, total %d',
 	'tm.neverSynced'  => 'Never synced',
 	'tm.cronHint'     => 'Scheduling is set at the deployment layer: recommended a docker-compose cron sidecar that runs every 15 min (restart:always, survives restarts), or a host/container crontab. Both just call:',
+	'tm.historyTitle' => 'Sync history (last 10)',
+	'tm.noHistory'    => 'No sync records yet',
+	'tm.tManual'      => 'manual',
+	'tm.tCron'        => 'scheduled',
+	'tm.histResult'   => 'created %d, updated %d, deleted %d, total %d',
 
 	// config tabs
 	'calDav.cfg.tabSubscribe' => 'Subscription',
@@ -88,5 +93,5 @@ return array(
 	'calDav.ui.regen'         => 'Refresh links',
 	'calDav.ui.openInClient'  => 'Open in calendar',
 	'calDav.ui.webcalHelp'    => 'Copy a link into Outlook / Google Calendar / Apple Calendar (subscribed) / Thunderbird to subscribe.',
-	'calDav.ui.caldavHelp'    => 'In DAVx5 / Apple Calendar / Thunderbird, add a CalDAV account using the server URL below and your kodbox username + password. Read-only: creates/edits/deletes in the calendar app are NOT written back to kodbox (edit tasks inside kodbox).',
+	'calDav.ui.caldavHelp'    => 'In DAVx5 / Apple Calendar / Thunderbird / Huawei Calendar, add a CalDAV account using the FULL server URL shown below (not just the domain — some clients like Huawei fail with a domain only) plus your kodbox username + password. Read-only: creates/edits/deletes in the calendar app are NOT written back to kodbox (edit tasks inside kodbox).',
 );

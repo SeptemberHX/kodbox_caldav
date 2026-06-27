@@ -6,6 +6,7 @@
 class TmStore {
 	const T_CONFIG = 'plugin_caldav_tm_config';
 	const T_STATE  = 'plugin_caldav_tm_state';
+	const T_LOG    = 'plugin_caldav_tm_log';
 
 	/** @var calDavPlugin */
 	protected $plugin;
@@ -20,7 +21,7 @@ class TmStore {
 	public function initTables() {
 		if (self::$tablesReady) { return true; }
 		$tables = Model()->db()->getTables();
-		$need = array(self::T_CONFIG, self::T_STATE);
+		$need = array(self::T_CONFIG, self::T_STATE, self::T_LOG);
 		$missing = array_diff($need, is_array($tables) ? $tables : array());
 		if (empty($missing)) { self::$tablesReady = true; return true; }
 
@@ -115,5 +116,30 @@ class TmStore {
 	/** 清空某用户的全部同步状态(不动 KodBox 任务) */
 	public function clearState($userID) {
 		return Model(self::T_STATE)->where(array('userID' => $userID))->delete();
+	}
+
+	// ---------------- 同步历史 ----------------
+
+	/** 追加一条同步历史(手动/定时均记); 并裁剪到每用户最近 ~30 条 */
+	public function addLog($userID, $row) {
+		$row['userID'] = $userID;
+		$row['syncTime'] = time();
+		$m = Model(self::T_LOG);
+		if (method_exists($m, 'setDataAuto')) { $m->setDataAuto(false); }
+		$m->add($row);
+		// 裁剪: 仅保留最近 30 条
+		$ids = Model(self::T_LOG)->field('id')->where(array('userID' => $userID))->order('id desc')->select();
+		if (is_array($ids) && count($ids) > 30) {
+			$old = array_slice($ids, 30);
+			$del = array();
+			foreach ($old as $r) { $del[] = $r['id']; }
+			if ($del) { Model(self::T_LOG)->where(array('id' => array('in', $del)))->delete(); }
+		}
+	}
+
+	/** 最近 N 条同步历史(新->旧) */
+	public function recentLogs($userID, $limit = 10) {
+		$rows = Model(self::T_LOG)->where(array('userID' => $userID))->order('id desc')->limit($limit)->select();
+		return is_array($rows) ? $rows : array();
 	}
 }

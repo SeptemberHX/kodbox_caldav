@@ -34,6 +34,11 @@ return array(
 	'tm.syncDone'     => '同步完成：新建 %d，更新 %d，删除 %d，共 %d',
 	'tm.neverSynced'  => '尚未同步',
 	'tm.cronHint'     => '后台定时由部署侧配置：推荐在 docker-compose 加一个每 15 分钟触发一次的 cron 边车容器（restart:always，重启自动恢复）；或用宿主/容器的系统 crontab。两者都是调用下面这条命令：',
+	'tm.historyTitle' => '同步历史（最近 10 条）',
+	'tm.noHistory'    => '暂无同步记录',
+	'tm.tManual'      => '手动',
+	'tm.tCron'        => '定时',
+	'tm.histResult'   => '新建%d 更新%d 删除%d / 共%d',
 
 	// 配置-分组
 	'calDav.cfg.tabSubscribe' => '订阅链接',
@@ -88,5 +93,5 @@ return array(
 	'calDav.ui.regen'         => '刷新链接',
 	'calDav.ui.openInClient'  => '在日历中打开',
 	'calDav.ui.webcalHelp'    => '复制链接到 Outlook / Google 日历 / Apple 日历（订阅）/ Thunderbird 即可订阅。',
-	'calDav.ui.caldavHelp'    => '在 DAVx5 / Apple 日历 / Thunderbird 中新建 CalDAV 账户，填入以下服务器地址与 kodbox 用户名密码。当前为只读：日历端的新建/修改/删除不会写回 kodbox（任务请在 kodbox 内编辑）。',
+	'calDav.ui.caldavHelp'    => '在 DAVx5 / Apple 日历 / Thunderbird / 华为日历 中新建 CalDAV 账户，服务器地址请直接填下面的【完整地址】（不要只填域名，否则华为等客户端可能连不上），再配合 kodbox 用户名密码。当前为只读：日历端的新建/修改/删除不会写回 kodbox（任务请在 kodbox 内编辑）。',
 );

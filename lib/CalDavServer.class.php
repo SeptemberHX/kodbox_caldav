@@ -75,9 +75,15 @@ class CalDavServer {
 		$uri = strtok($_SERVER['REQUEST_URI'], '?');
 		$uri = rawurldecode($uri);
 		$pos = stripos($uri, '/caldav');
-		$prefix = ($pos !== false) ? substr($uri, 0, $pos) . '/caldav' : '/caldav';
+		$base = ($pos !== false) ? substr($uri, 0, $pos) . '/caldav' : '/caldav';
 		$rest = ($pos !== false) ? substr($uri, $pos + strlen('/caldav')) : '';
 		$rest = '/' . ltrim($rest, '/');
+
+		// 反代到根: 若反向代理把 CalDAV 挂在某域名根(如 caldav.example.com/ -> /index.php/caldav/),
+		// 由代理传 X-Caldav-Base 指明对外前缀, 使返回的 href 用对外路径(否则带上 /index.php/caldav 会重复).
+		$ext = _get($_SERVER, 'HTTP_X_CALDAV_BASE', null);
+		if ($ext !== null) { $base = ($ext === '' || $ext === '/') ? '' : rtrim($ext, '/'); }
+		$prefix = $base;
 
 		// 路径内 token: /t/<token>/...
 		if (preg_match('#^/t/([^/]+)(/.*)?$#', $rest, $m)) {

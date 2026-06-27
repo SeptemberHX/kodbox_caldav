@@ -1,5 +1,4 @@
-DROP TABLE IF EXISTS "plugin_caldav_tm_config";
-CREATE TABLE "plugin_caldav_tm_config" (
+CREATE TABLE IF NOT EXISTS "plugin_caldav_tm_config" (
   "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,
   "userID" integer NOT NULL DEFAULT 0,
   "server" varchar(255) NOT NULL DEFAULT '',
@@ -19,10 +18,9 @@ CREATE TABLE "plugin_caldav_tm_config" (
   "lastResult" varchar(255) NOT NULL DEFAULT '',
   "updateTime" integer NOT NULL DEFAULT 0
 );
-CREATE UNIQUE INDEX "idx_plugin_caldav_tm_config_userID" ON "plugin_caldav_tm_config" ("userID");
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_plugin_caldav_tm_config_userID" ON "plugin_caldav_tm_config" ("userID");
 
-DROP TABLE IF EXISTS "plugin_caldav_tm_state";
-CREATE TABLE "plugin_caldav_tm_state" (
+CREATE TABLE IF NOT EXISTS "plugin_caldav_tm_state" (
   "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,
   "userID" integer NOT NULL DEFAULT 0,
   "meetingKey" varchar(191) NOT NULL DEFAULT '',
@@ -34,5 +32,19 @@ CREATE TABLE "plugin_caldav_tm_state" (
   "status" varchar(16) NOT NULL DEFAULT 'active',
   "lastSync" integer NOT NULL DEFAULT 0
 );
-CREATE UNIQUE INDEX "idx_plugin_caldav_tm_state_key" ON "plugin_caldav_tm_state" ("userID","meetingKey");
-CREATE INDEX "idx_plugin_caldav_tm_state_user" ON "plugin_caldav_tm_state" ("userID");
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_plugin_caldav_tm_state_key" ON "plugin_caldav_tm_state" ("userID","meetingKey");
+CREATE INDEX IF NOT EXISTS "idx_plugin_caldav_tm_state_user" ON "plugin_caldav_tm_state" ("userID");
+
+CREATE TABLE IF NOT EXISTS "plugin_caldav_tm_log" (
+  "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "userID" integer NOT NULL DEFAULT 0,
+  "syncTime" integer NOT NULL DEFAULT 0,
+  "triggerBy" varchar(16) NOT NULL DEFAULT '',
+  "ok" integer NOT NULL DEFAULT 1,
+  "created" integer NOT NULL DEFAULT 0,
+  "updated" integer NOT NULL DEFAULT 0,
+  "deleted" integer NOT NULL DEFAULT 0,
+  "total" integer NOT NULL DEFAULT 0,
+  "message" varchar(255) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS "idx_plugin_caldav_tm_log_user" ON "plugin_caldav_tm_log" ("userID");
