@@ -5,7 +5,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from urllib.parse import urlparse
 
 
@@ -47,6 +47,20 @@ class CalDAVConfig:
     realm: str = "KodBox CalDAV Server"
     # Public subscription tokens for Outlook/webcal support
     public_tokens: str = ""  # Comma-separated list of tokens
+    # Calendar colors configuration
+    calendar_colors: Dict[str, str] = field(default_factory=dict)
+    default_colors: list = field(default_factory=lambda: [
+        "#FF6B6B",  # Red
+        "#4ECDC4",  # Teal  
+        "#45B7D1",  # Blue
+        "#96CEB4",  # Green
+        "#FFEAA7",  # Yellow
+        "#DDA0DD",  # Plum
+        "#98D8C8",  # Mint
+        "#F7DC6F",  # Light Yellow
+        "#BB8FCE",  # Light Purple
+        "#85C1E9"   # Light Blue
+    ])
 
 
 @dataclass 
@@ -56,6 +70,16 @@ class ServerConfig:
     port: int = 5082
     debug: bool = False
     workers: int = 1
+
+
+@dataclass
+class FilterConfig:
+    """Task filtering configuration."""
+    # Time range filtering (in months)
+    past_months: int = 6  # Include tasks from past N months
+    future_months: int = 6  # Include tasks for future N months
+    # Completed task filtering (in months) 
+    completed_task_age_months: int = 2  # Filter out completed tasks older than N months
 
 
 @dataclass
@@ -84,6 +108,7 @@ class Config:
     caldav: CalDAVConfig = field(default_factory=CalDAVConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     sync: SyncConfig = field(default_factory=SyncConfig)
+    filter: FilterConfig = field(default_factory=FilterConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
     
     @classmethod
@@ -122,6 +147,13 @@ class Config:
             cache_max_age_minutes=int(os.getenv('SYNC_CACHE_MAX_AGE', '10'))
         )
         
+        # Filter configuration
+        filter_config = FilterConfig(
+            past_months=int(os.getenv('FILTER_PAST_MONTHS', '6')),
+            future_months=int(os.getenv('FILTER_FUTURE_MONTHS', '6')),
+            completed_task_age_months=int(os.getenv('FILTER_COMPLETED_AGE_MONTHS', '2'))
+        )
+        
         # Logging configuration
         logging_config = LoggingConfig(
             level=os.getenv('LOG_LEVEL', 'DEBUG').upper(),
@@ -136,6 +168,7 @@ class Config:
             caldav=caldav_config,
             server=server_config,
             sync=sync_config,
+            filter=filter_config,
             logging=logging_config
         )
     
@@ -166,7 +199,12 @@ class Config:
                 username=caldav_data.get('username', 'kodbox'),
                 password=caldav_data.get('password', 'calendar123'),
                 realm=caldav_data.get('realm', 'KodBox CalDAV Server'),
-                public_tokens=caldav_data.get('public_tokens', '')
+                public_tokens=caldav_data.get('public_tokens', ''),
+                calendar_colors=caldav_data.get('calendar_colors', {}),
+                default_colors=caldav_data.get('default_colors', [
+                    "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7",
+                    "#DDA0DD", "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E9"
+                ])
             )
             
             # Server configuration
@@ -187,6 +225,14 @@ class Config:
                 cache_max_age_minutes=sync_data.get('cache_max_age_minutes', 10)
             )
             
+            # Filter configuration
+            filter_data = data.get('filter', {})
+            filter_config = FilterConfig(
+                past_months=filter_data.get('past_months', 6),
+                future_months=filter_data.get('future_months', 6),
+                completed_task_age_months=filter_data.get('completed_task_age_months', 2)
+            )
+            
             # Logging configuration
             logging_data = data.get('logging', {})
             logging_config = LoggingConfig(
@@ -202,6 +248,7 @@ class Config:
                 caldav=caldav_config,
                 server=server_config,
                 sync=sync_config,
+                filter=filter_config,
                 logging=logging_config
             )
             
@@ -222,7 +269,9 @@ class Config:
                 'username': self.caldav.username,
                 'password': self.caldav.password,
                 'realm': self.caldav.realm,
-                'public_tokens': self.caldav.public_tokens
+                'public_tokens': self.caldav.public_tokens,
+                'calendar_colors': self.caldav.calendar_colors,
+                'default_colors': self.caldav.default_colors
             },
             'server': {
                 'host': self.server.host,
@@ -235,6 +284,11 @@ class Config:
                 'max_retries': self.sync.max_retries,
                 'retry_delay_seconds': self.sync.retry_delay_seconds,
                 'cache_max_age_minutes': self.sync.cache_max_age_minutes
+            },
+            'filter': {
+                'past_months': self.filter.past_months,
+                'future_months': self.filter.future_months,
+                'completed_task_age_months': self.filter.completed_task_age_months
             },
             'logging': {
                 'level': self.logging.level,
